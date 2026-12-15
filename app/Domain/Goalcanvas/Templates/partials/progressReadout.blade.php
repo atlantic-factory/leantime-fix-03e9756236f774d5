@@ -39,23 +39,25 @@
     // A new goal is saved under goals.create, an existing one under goals.edit.
     $roEditable = \Illuminate\Support\Facades\Gate::allows($roLive ? 'goals.edit' : 'goals.create', $canvasItem['projectId'] ?? null) && ($canvasItem['setting'] ?? '') !== 'linkAndReport';
 @endphp
-<div class="gv-metric-bar" id="gvReadout">
+{{-- The to-go strings ride along as data so goalCanvasController.initProgressReadout
+     can redraw this readout from the create form's Type / Start / Now / Goal fields
+     while they are typed (a new goal has no saved values to render yet). --}}
+<div class="gv-metric-bar" id="gvReadout" data-to-go="{{ __('goalcanvas.to_go') }}" data-goal-reached="{{ __('goalcanvas.goal_reached') }}">
     {{-- WHAT is being measured — without it the tab is a bare number. --}}
     @if (trim((string) ($canvasItem['description'] ?? '')) !== '')
         <div class="gv-mb-metric">{{ $canvasItem['description'] }}</div>
     @endif
-    {{-- How far away it ISN'T — the missing half of every progress bar. --}}
-    @if ($roHasRange)
-        <div class="gv-mb-top">
-            <span class="gv-mb-togo">
-                @if ($roReached)
-                    {{ __('goalcanvas.goal_reached') }}
-                @else
-                    {{ sprintf(__('goalcanvas.to_go'), $roFmt($roRemaining)) }}
-                @endif
-            </span>
-        </div>
-    @endif
+    {{-- How far away it ISN'T — the missing half of every progress bar.
+         Rendered hidden without a range so the live readout can reveal it. --}}
+    <div class="gv-mb-top" @unless ($roHasRange) style="display:none" @endunless>
+        <span class="gv-mb-togo">
+            @if ($roReached)
+                {{ __('goalcanvas.goal_reached') }}
+            @elseif ($roHasRange)
+                {{ sprintf(__('goalcanvas.to_go'), $roFmt($roRemaining)) }}
+            @endif
+        </span>
+    </div>
     {{-- Scored track (RA planbar language) + resolved % — the % column
          width/gap matches the milestone rows so both right edges align. --}}
     <div class="gv-mb-barrow">
@@ -65,9 +67,7 @@
                 <span class="gv-tick" style="left:25%"></span>
                 <span class="gv-tick" style="left:50%"></span>
                 <span class="gv-tick" style="left:75%"></span>
-                @if ($roPct > 0 && $roPct < 100)
-                    <span class="gv-marker" style="left:{{ $roPct }}%"></span>
-                @endif
+                <span class="gv-marker" style="left:{{ $roPct }}%;@unless ($roPct > 0 && $roPct < 100) display:none; @endunless"></span>
             </div>
             {{-- Start / Now / Goal, each with its label. The current value used to
                  sit alone above the bar with no visible label at all — only an
@@ -76,7 +76,7 @@
                  anchors it lives between, and all three are named. The label
                  strings (v_start / v_now / v_goal) already existed. --}}
             <div class="gv-scale">
-                <span class="gv-scale-col">
+                <span class="gv-scale-col gv-scale-col--start">
                     <span class="gv-scale-lbl">{{ __('goalcanvas.v_start') }}</span>
                     <span class="gv-scale-val">{{ $roFmt($roStart) }}</span>
                 </span>

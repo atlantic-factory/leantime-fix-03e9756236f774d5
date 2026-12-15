@@ -143,13 +143,66 @@ leantime.goalCanvasController = (function () {
     };
 
 
+    // Same output as $roFmt in partials/progressReadout.blade.php (PHP number_format).
+    var formatMetric = function (value, type) {
+        var format = function (v, digits) {
+            return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        };
+        if (type === 'currency') {
+            return '$' + format(value, value === Math.floor(value) ? 0 : 2);
+        }
+        var trimmed = format(value, 2).replace(/0+$/, '').replace(/\.$/, '');
+        return type === 'percent' ? trimmed + '%' : trimmed;
+    };
+    // The readout partial renders SAVED values. A goal being created has none
+    // yet, so it showed "Start 0 · Now 0 · Goal 0 · 0%" against whatever was
+    // typed. Redraw it from the form's Type / Start / Now / Goal fields
+    // instead, with the partial's math, so it follows the inputs live.
+    var initProgressReadout = function () {
+        var readout = document.getElementById('gvReadout');
+        var form = readout ? readout.closest('form') : null;
+        if (!form) {
+            return;
+        }
+        var fieldValue = function (name) {
+            var field = form.querySelector('[name="' + name + '"]');
+            return field ? (parseFloat(field.value) || 0) : 0;
+        };
+        var update = function () {
+            var typeField = form.querySelector('[name="metricType"]');
+            var type = typeField && typeField.value ? typeField.value : 'number';
+            var start = fieldValue('startValue');
+            var current = fieldValue('currentValue');
+            var goal = fieldValue('endValue');
+            var hasRange = (goal - start) !== 0;
+            var pct = hasRange ? Math.max(0, Math.min(100, ((current - start) / (goal - start)) * 100)) : 0;
+            var marker = readout.querySelector('.gv-marker');
+            var now = readout.querySelector('.gv-mb-now');
+            readout.querySelector('.gv-scale-col--start .gv-scale-val').textContent = formatMetric(start, type);
+            readout.querySelector('.gv-scale-col--goal .gv-scale-val').textContent = formatMetric(goal, type);
+            if (now) {
+                now.textContent = formatMetric(current, type);
+            }
+            readout.querySelector('.gv-fill').style.width = pct + '%';
+            marker.style.left = pct + '%';
+            marker.style.display = pct > 0 && pct < 100 ? '' : 'none';
+            readout.querySelector('.gv-mb-pct').textContent = Math.round(pct) + '%';
+            readout.querySelector('.gv-mb-top').style.display = hasRange ? '' : 'none';
+            readout.querySelector('.gv-mb-togo').textContent = hasRange && pct >= 100
+                ? readout.dataset.goalReached
+                : readout.dataset.toGo.replace('%s', formatMetric(Math.abs(goal - current), type));
+        };
+        form.addEventListener('input', update);
+        form.addEventListener('change', update);
+    };
     // Make public what you want to have public, everything else is private
     return {
         setCloseModal:setCloseModal,
         toggleMilestoneSelectors: toggleMilestoneSelectors,
         openModalManually:openModalManually,
         setRowHeights:setRowHeights,
-        initProgressChart:initProgressChart
+        initProgressChart:initProgressChart,
+        initProgressReadout:initProgressReadout
     };
 
 })();

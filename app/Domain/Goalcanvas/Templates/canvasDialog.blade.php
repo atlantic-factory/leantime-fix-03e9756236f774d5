@@ -412,6 +412,11 @@
                     typeSel.addEventListener('change', apply);
                 }
             })();
+            @if ($id === '')
+            // New goal: nothing is saved yet, so the readout follows the fields as they are typed.
+            // A saved goal's readout stays on stored values — its inline Now edit re-renders it from them.
+            leantime.goalCanvasController.initProgressReadout();
+            @endif
 
             if (window.leantime && window.leantime.tiptapController) {
                 leantime.tiptapController.initSimpleEditor();
